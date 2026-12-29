@@ -238,6 +238,7 @@ public class WriterReaderPhaser {
         long startValueAtFlip = startEpochUpdater.getAndSet(this, initialStartValue);
 
         // Now, spin until previous phase end value catches up with start value at flip:
+        boolean interrupted = false;
         while((nextPhaseIsEven ? oddEndEpoch : evenEndEpoch) != startValueAtFlip)  {
             if (yieldTimeNsec == 0) {
                 Thread.yield();
@@ -245,9 +246,13 @@ public class WriterReaderPhaser {
                 try {
                     TimeUnit.NANOSECONDS.sleep(yieldTimeNsec);
                 } catch (InterruptedException ex) {
-                    // nothing to do here, we just woke up earlier that expected.
+                    // Restoring the flag here would cause every subsequent sleep to throw immediately.
+                    interrupted = true;
                 }
             }
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
         }
     }
 
